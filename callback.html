@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Local GSync sign-in return</title>
+<style>body{font:1rem system-ui,sans-serif;max-width:28rem;margin:14vh auto;padding:1.5rem}a{display:inline-block;padding:.75rem 1rem;border:1px solid;border-radius:.5rem}small{display:block;margin-top:1rem}[hidden]{display:none}</style>
+</head>
+<body>
+<h1>GSync sign-in</h1>
+<p id="status">Start sign-in from GSync settings in Obsidian.</p>
+<a id="return" hidden>Open Obsidian</a>
+<small>No notes, secrets or tokens are stored here. The temporary authorization response is passed to the local app.</small>
+<script>
+'use strict';
+(() => {
+  const input = new URLSearchParams(location.search);
+  const code = input.get('code');
+  const state = input.get('state');
+  const error = input.get('error');
+  try { history.replaceState(null, '', location.pathname); } catch (_) {}
+  if (!state || (!code && !error)) return;
+  const output = new URLSearchParams();
+  const separator = state.indexOf('~');
+  if (separator !== -1) {
+    try {
+      let encoded = state.slice(separator + 1).replace(/-/g, '+').replace(/_/g, '/');
+      encoded = encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=');
+      const name = new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)));
+      if (name) output.set('vault', name);
+    } catch (_) { /* GSync validates the sign-in state. */ }
+  }
+  if (code) output.set('code', code);
+  output.set('state', state);
+  if (error) output.set('error', error);
+  const destination = 'obsidian://gsync-auth?' + Array.from(output, ([key, value]) => encodeURIComponent(key) + '=' + encodeURIComponent(value)).join('&');
+  const link = document.getElementById('return');
+  link.href = destination;
+  link.hidden = false;
+  document.getElementById('status').textContent = error ? 'Sign-in was not completed. Return to Obsidian.' : 'Returning to Obsidian. If it does not open automatically, tap the button.';
+  setTimeout(() => { location.href = destination; }, 300);
+})();
+</script>
+</body>
+</html>
